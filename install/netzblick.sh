@@ -330,26 +330,34 @@ size_to_mb() {
         M|m) echo "$n" ;;
         G|g) echo $(( n * 1024 )) ;;
         T|t) echo $(( n * 1024 * 1024 )) ;;
-        *)   echo $(( n / 1048576 )) ;;
+        # pvesm status gibt Größen ohne Suffix in KiB aus (Spalte „Available (KiB)“)
+        *)   echo $(( n / 1024 )) ;;
     esac
 }
 
 detect_storage() {
     # Thin-Pools (local-lvm, ZFS) statt dir-Storages → Container landen nie
     # aus Versehen auf der Host-Root-Platte. Bei gleichem Rang gewinnt der
-    # Speicher mit dem meisten freien Platz.
-    local out="" best="" best_rank=99 best_avail=-1
+    # Speicher mit dem meisten freien Platz. Storages, deren freier Platz nicht
+    # für rootfs + 2 GB Reserve reicht, werden abgewertet (ein zu 95 % voller
+    # Thin-Pool ist schlechter als ein dir-Storage mit Platz).
+    local out="" best="" best_rank=999 best_avail=-1 need_mb
     local name type _total _used avail _pct rank mb
+    need_mb=$(( CT_ROOTFS * 1024 + 2048 ))
     out=$(pvesm status --content rootdir 2>/dev/null || true)
     if [[ -z "$out" ]]; then
         out=$(pvesm status 2>/dev/null || true)
     fi
-    while read -r name type _total _used avail _pct; do
+    # Spalten: Name Type Status Total Used Available % (Status nicht vergessen!)
+    while read -r name type _status _total _used avail _pct; do
         if [[ -z "${name:-}" || "$name" == "Name" ]]; then
             continue
         fi
         mb=$(size_to_mb "${avail:--}")
         rank=$(storage_rank "$type")
+        if [[ $mb -lt $need_mb ]]; then
+            rank=$(( rank + 100 ))
+        fi
         if [[ $rank -lt $best_rank || ( $rank -eq $best_rank && $mb -gt $best_avail ) ]]; then
             best="$name"
             best_rank=$rank
@@ -360,9 +368,10 @@ detect_storage() {
 }
 
 storage_free_mb() {
+    # Spalten: Name Type Status Total Used Available % → Available ist $6
     local storage="$1" line avail
     line=$(pvesm status 2>/dev/null | awk -v s="$storage" '$1==s {print; exit}' || true)
-    avail=$(awk '{print $5}' <<< "$line")
+    avail=$(awk '{print $6}' <<< "$line")
     size_to_mb "${avail:--}"
 }
 
@@ -860,12 +869,6 @@ do_install() {
     if ! command -v pct >/dev/null 2>&1; then
         die "pct nicht gefunden – das Script muss auf einem Proxmox-VE-Host laufen."
     fi
-    if [[ -z "$ARCHIVE_URL" && "$REPO_OWNER/$REPO_NAME/$REPO_REF" == "HatchetMan111/NetzBlickServer/main" ]]; then
-        warn "Standard-Repo ist HatchetMan111/NetzBlickServer – falls das Repo noch nicht"
-        warn "gepusht ist, scheitert der Archiv-Download im Container. Alternative:"
-        warn "  --repo OWNER/NAME  (bzw. NETZBLICK_ARCHIVE_URL=<tar.gz-URL> setzen)"
-    fi
-
     # Bereits vorhanden?
     local existing
     existing=$(find_ct_id_by_hostname)

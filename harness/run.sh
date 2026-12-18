@@ -70,13 +70,14 @@ cat > "$MK/mock-pvesm" <<'EOF'
 #!/usr/bin/env bash
 HS="${HARNESS_STATE:?}"
 echo "pvesm $*" >> "$HS/calls.log"
+LVM_AVAIL=$(/bin/cat "$HS/lvm_avail" 2>/dev/null || echo "190.00G")
 if [[ "$*" == *vmtmpl* ]]; then
     printf 'Name     Type Status  Total   Used    Available %%\n'
     printf 'local    dir  active  100.00G 20.00G  80.00G    20.00%%\n'
 else
     printf 'Name     Type Status  Total   Used    Available %%\n'
     printf 'local    dir  active  100.00G 20.00G  80.00G    20.00%%\n'
-    printf 'local-lvm lvmthin active 200.00G 10.00G 190.00G   5.00%%\n'
+    printf 'local-lvm lvmthin active 200.00G 10.00G %s 5.00%%\n' "$LVM_AVAIL"
 fi
 EOF
 
@@ -525,6 +526,13 @@ assert_grep "$HS/ct_230.create" "local:8" "Storage/rootfs aus Optionen"
 assert_grep "$MKROOT/etc/netzblick/netzblick.env" "NETZBLICK_HOST=127.0.0.1" ".env: Bind 127.0.0.1"
 assert_grep "$MKROOT/etc/netzblick/netzblick.env" "NETZBLICK_PORT=9090" ".env: Port 9090"
 assert_out "http://192.168.178.60:9090"
+
+t "Auto-Storage weicht fast vollem Thin-Pool aus"
+reset_state
+echo "3000.00M" > "$HS/lvm_avail"
+run_nb "$CUR_DIR" --yes; rc=$?
+assert_exit 0 "$rc"
+assert_grep "$HS/ct_215.create" "local:6" "wählt dir-Storage local statt fast vollem local-lvm"
 
 echo ""
 echo "═══════════════════════════════════════════"
