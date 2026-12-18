@@ -1,0 +1,39 @@
+[Unit]
+Description=NetzBlick – lesende Infrastruktur-Analyse (Web-UI + API)
+Documentation=https://github.com/HatchetMan111/NetzBlickServer
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=netzblick
+Group=netzblick
+WorkingDirectory=/opt/netzblick/app
+Environment=APP_DIR=/opt/netzblick
+EnvironmentFile=-/etc/netzblick/netzblick.env
+ExecStart=/opt/netzblick/run.sh
+Restart=always
+RestartSec=5
+
+# Datenverzeichnis (SQLite, secret.key, initial-admin-password.txt):
+# StateDirectory legt /var/lib/netzblick mit Besitzer netzblick an.
+StateDirectory=netzblick
+StateDirectoryMode=0750
+UMask=0077
+
+# Gehärtet: kein Docker-Socket, keine Capabilities, nur Netzwerkzugriff.
+# Der Dienst ist absichtlich nicht root und kann keine Systemdateien ändern.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=/var/lib/netzblick
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+# Laufzeit/Entwicklung
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+web/node_modules/
+web/.vite/
+*.log
+backups/
+
+# web/dist wird committet – das Backend liefert es im Container aus, damit im
+# LXC kein Node gebaut werden muss. (Das Home-Repo ignoriert dist/ pauschal.)
+!web/dist/
+!web/dist/**
