@@ -83,8 +83,10 @@ Hinter das schließende Anführungszeichen anhängen, z. B. `... " --id 215`:
 1. **Prüfungen**: root, `pct`, Host-Architektur (amd64/arm64).
 2. **Template**: sucht Debian-13/12-standard passend zur Architektur auf `local`
    (lädt es bei Bedarf mit `pveam`), prüft die Architektur gegen.
-3. **Storage**: bevorzugt Thin-Pools (`lvmthin`/`zfspool`/`btrfs`) vor `dir`; zeigt
-   Warnung, wenn nur ein `dir`-Storage frei ist.
+3. **Storage**: bevorzugt Thin-Pools (`lvmthin`/`zfspool`/`btrfs`) vor `dir`, wählt
+   aber nur einen Storage mit genug freiem Platz (rootfs + 2 GB Reserve). Ein fast
+   voller Thin-Pool wird zugunsten eines `dir`-Storage mit Platz übersprungen; bei
+   explizit gewähltem `dir`-Storage (z. B. `--storage local`) gibt es eine Warnung.
 4. **Container**: erzeugt unprivilegierten LXC mit `--onboot 1 --start 1`, wartet auf
    Netzwerk und prüft DNS (mit Fallback).
 5. **Installation im CT**: `curl`, `openssl`, `python3`, `python3-venv`; legt Benutzer
@@ -181,6 +183,14 @@ bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/NetzBlick
 | Scannen anderer LAN-Hosts | Der CT braucht Route ins Zielnetz (Standard: `vmbr0` mit DHCP). Bei isoliertem VLAN sind nur erreichbare Ziele scanbar. |
 | Reverse-Proxy | Für HTTPS vor NetzBlick: Proxy auf 443 → `http://<CT-IP>:8090`; HSTS/Header dort setzen. |
 | `--bind 127.0.0.1` | Oberfläche nur im CT erreichbar; Zugriff per `ssh -L 8090:127.0.0.1:8090 root@<pve-host>` → `http://localhost:8090`. |
+
+## Status
+
+Getestet auf Proxmox VE 9.1.1 (unprivilegierter LXC, Debian 13): Installation per
+Einzeiler, Verifikation, `--status`, `--update` (Konfiguration und Daten bleiben) sowie
+UI/API end-to-end gegen die laufende Instanz (Demo-Daten, Selbsttest-Scan, Karte, Export,
+KI-Fehlerpfad ohne Key). Der KI-Bericht mit echtem OpenRouter-Key ist noch nicht gegen die
+Live-API getestet.
 
 ## Entwicklung
 
